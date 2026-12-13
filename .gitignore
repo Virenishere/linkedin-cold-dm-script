@@ -2,6 +2,11 @@
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.python-version
 .venv/
 venv/
 env/
@@ -26,9 +31,17 @@ li-profile/
 # Local scraping/output data
 data/
 sent.json
+skipped.json
+scrape_cache.json
 Connections.csv
 debug.png
 message.txt
+
+# Playwright & debug artifacts
+playwright-report/
+test-results/
+*.har
+*.bak
 
 # Logs and databases
 *.log
