@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Outreach</title>
+<style>
+  body{font-family:system-ui;max-width:800px;margin:2rem auto;padding:0 1rem}
+  .card{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}
+  pre{white-space:pre-wrap}
+  button{margin-right:.5rem;padding:.4rem .8rem}
+</style>
+<h2>Founders to message <span id="count"></span></h2>
+<div id="list"></div>
+<script>
+const post = (path, url) => fetch(path, {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({url})
+});
+
+async function load() {
+  const rows = await (await fetch('/targets')).json();
+  document.getElementById('count').textContent = `(${rows.length})`;
+  const list = document.getElementById('list');
+  list.replaceChildren();
+  for (const r of rows) {
+    const card = document.createElement('div'); card.className = 'card';
+    const h = document.createElement('b');
+    h.textContent = `${r.name} · ${r.position} @ ${r.company}`;
+    const pre = document.createElement('pre'); pre.textContent = r.message;
+
+    const open = document.createElement('button'); open.textContent = 'Open & prefill';
+    open.onclick = async () => {
+      open.disabled = true; open.textContent = 'Working...';
+      try {
+        const res = await post('/prefill', r.url);
+        if (!res.ok) {
+          let m; try { m = (await res.json()).detail } catch { m = await res.text() }
+          alert(m);
+          open.textContent = 'Open & prefill';
+        } else {
+          open.textContent = 'Done - check the Chromium window';
+        }
+      } catch (e) {
+        alert('Request failed: ' + e);
+        open.textContent = 'Open & prefill';
+      }
+      open.disabled = false;
+    };
+
+    const done = document.createElement('button'); done.textContent = 'Mark sent';
+    done.onclick = async () => { await post('/sent', r.url); load(); };
+
+    card.append(h, pre, open, done);
+    list.append(card);
+  }
+}
+load();
+</script>
