@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
+
+# Environment and secrets
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# LinkedIn browser session and cache
+li-profile/
+
+# Local scraping/output data
+data/
+sent.json
+Connections.csv
+debug.png
+message.txt
+
+# Logs and databases
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+
+# Screenshots, downloads, and temporary files
+screenshots/
+downloads/
+*.tmp
+*.temp
+
+# Editor and OS files
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
