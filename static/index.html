@@ -1,57 +1,254 @@
 <!doctype html>
-<meta charset="utf-8">
-<title>Outreach</title>
-<style>
-  body{font-family:system-ui;max-width:800px;margin:2rem auto;padding:0 1rem}
-  .card{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}
-  pre{white-space:pre-wrap}
-  button{margin-right:.5rem;padding:.4rem .8rem}
-</style>
-<h2>Founders to message <span id="count"></span></h2>
-<div id="list"></div>
-<script>
-const post = (path, url) => fetch(path, {
-  method: 'POST',
-  headers: {'Content-Type': 'application/json'},
-  body: JSON.stringify({url})
-});
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LinkedIn Cold DM Outreach</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; background: #fafafa; }
+    h2 { margin-bottom: .5rem; }
+    .toolbar, .stats, .banner { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
+    .stat { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: .4rem .75rem; font-size: .9rem; }
+    .banner { background: #eef5ff; border: 1px solid #b8d4ff; border-radius: 8px; padding: .75rem 1rem; justify-content: space-between; }
+    .banner.running { background: #e8f8ee; border-color: #9be0b3; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: .85rem 0; }
+    .meta { color: #555; font-size: .88rem; margin: .25rem 0 .5rem; }
+    .summary { color: #444; font-size: .85rem; font-style: italic; margin-bottom: .5rem; }
+    pre { white-space: pre-wrap; background: #f6f6f6; padding: .75rem; border-radius: 6px; font-family: inherit; font-size: .92rem; }
+    button { padding: .45rem .85rem; border-radius: 6px; border: 1px solid #ccc; background: #fff; cursor: pointer; font-size: .88rem; }
+    button:hover:not(:disabled) { background: #f0f0f0; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    button.primary { background: #0a66c2; color: #fff; border-color: #0a66c2; }
+    button.primary:hover:not(:disabled) { background: #004182; }
+    button.danger { background: #c62828; color: #fff; border-color: #c62828; }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+    details { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .75rem 1rem; margin-bottom: 1rem; }
+    summary { cursor: pointer; font-weight: 600; }
+    textarea { width: 100%; min-height: 120px; margin: .6rem 0; padding: .6rem; font-family: inherit; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+    a { color: #0a66c2; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h2>Founders to Message <span id="count"></span></h2>
 
-async function load() {
-  const rows = await (await fetch('/targets')).json();
-  document.getElementById('count').textContent = `(${rows.length})`;
-  const list = document.getElementById('list');
-  list.replaceChildren();
-  for (const r of rows) {
-    const card = document.createElement('div'); card.className = 'card';
-    const h = document.createElement('b');
-    h.textContent = `${r.name} · ${r.position} @ ${r.company}`;
-    const pre = document.createElement('pre'); pre.textContent = r.message;
+  <div class="stats" id="stats"></div>
 
-    const open = document.createElement('button'); open.textContent = 'Open & prefill';
-    open.onclick = async () => {
-      open.disabled = true; open.textContent = 'Working...';
+  <div class="banner" id="auto-banner">
+    <div>
+      <strong>Automation:</strong> <span id="auto-msg">Idle</span>
+    </div>
+    <div style="display:flex; gap:.5rem;">
+      <button class="primary" id="start-auto">Auto Send All (up to daily limit)</button>
+      <button class="danger" id="stop-auto" disabled>Stop</button>
+    </div>
+  </div>
+
+  <details>
+    <summary>Cold DM Template (<span id="tpl-path">data/message.txt</span>)</summary>
+    <p style="font-size:.85rem;color:#555;margin:.4rem 0;">
+      Placeholders: <code>{first_name}</code>, <code>{last_name}</code>, <code>{full_name}</code>,
+      <code>{company}</code>, <code>{position}</code>, <code>{headline}</code>, <code>{location}</code>
+    </p>
+    <textarea id="tpl-box"></textarea>
+    <button class="primary" id="save-tpl">Save Template</button>
+    <span id="tpl-saved" style="font-size:.85rem;color:green;margin-left:.5rem;"></span>
+  </details>
+
+  <div id="list"></div>
+
+  <script>
+    const post = (path, body) => fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+
+    async function getErr(res) {
       try {
-        const res = await post('/prefill', r.url);
-        if (!res.ok) {
-          let m; try { m = (await res.json()).detail } catch { m = await res.text() }
-          alert(m);
-          open.textContent = 'Open & prefill';
-        } else {
-          open.textContent = 'Done - check the Chromium window';
-        }
-      } catch (e) {
-        alert('Request failed: ' + e);
-        open.textContent = 'Open & prefill';
+        const j = await res.json();
+        return j.detail || JSON.stringify(j);
+      } catch {
+        return await res.text();
       }
-      open.disabled = false;
+    }
+
+    async function loadTemplate() {
+      const data = await (await fetch('/template')).json();
+      document.getElementById('tpl-box').value = data.template;
+      document.getElementById('tpl-path').textContent = data.path;
+    }
+
+    document.getElementById('save-tpl').onclick = async () => {
+      const template = document.getElementById('tpl-box').value;
+      const res = await post('/template', { template });
+      if (res.ok) {
+        const s = document.getElementById('tpl-saved');
+        s.textContent = 'Saved!';
+        setTimeout(() => s.textContent = '', 2000);
+        load();
+      } else {
+        alert(await getErr(res));
+      }
     };
 
-    const done = document.createElement('button'); done.textContent = 'Mark sent';
-    done.onclick = async () => { await post('/sent', r.url); load(); };
+    async function load() {
+      const data = await (await fetch('/targets')).json();
+      const rows = data.targets || [];
+      const st = data.stats || {};
 
-    card.append(h, pre, open, done);
-    list.append(card);
-  }
-}
-load();
-</script>
+      document.getElementById('count').textContent = `(${rows.length})`;
+      document.getElementById('stats').innerHTML = `
+        <span class="stat">Pending: <b>${st.pending ?? rows.length}</b></span>
+        <span class="stat">Sent Today: <b>${st.sent_today ?? 0} / ${st.daily_limit ?? 15}</b></span>
+        <span class="stat">Total Sent: <b>${st.sent_total ?? 0}</b></span>
+        <span class="stat">Skipped: <b>${st.skipped_total ?? 0}</b></span>
+      `;
+
+      const list = document.getElementById('list');
+      list.replaceChildren();
+      if (!rows.length) {
+        list.innerHTML = '<p>No pending targets. Run <code>python scrape.py</code> to fetch more founders.</p>';
+        return;
+      }
+
+      for (const r of rows) {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const title = document.createElement('div');
+        const link = document.createElement('a');
+        link.href = r.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const b = document.createElement('b');
+        b.textContent = r.name || '(Unknown)';
+        link.append(b);
+        title.append(link);
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = [r.headline || r.position, r.company ? `@ ${r.company}` : '', r.location]
+          .filter(Boolean)
+          .join(' · ');
+
+        card.append(title, meta);
+
+        if (r.summary) {
+          const sum = document.createElement('div');
+          sum.className = 'summary';
+          sum.textContent = r.summary;
+          card.append(sum);
+        }
+
+        const pre = document.createElement('pre');
+        pre.textContent = r.message;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const autoBtn = document.createElement('button');
+        autoBtn.className = 'primary';
+        autoBtn.textContent = 'Auto Send';
+        autoBtn.onclick = async () => {
+          autoBtn.disabled = true;
+          autoBtn.textContent = 'Sending...';
+          const res = await post('/send', { url: r.url });
+          if (!res.ok) {
+            alert(await getErr(res));
+            autoBtn.disabled = false;
+            autoBtn.textContent = 'Auto Send';
+          } else {
+            const j = await res.json();
+            if (j.status === 'already_messaged') {
+              alert(`Skipped ${r.name}: existing LinkedIn conversation detected.`);
+            }
+            load();
+          }
+        };
+
+        const prefillBtn = document.createElement('button');
+        prefillBtn.textContent = 'Prefill Only';
+        prefillBtn.onclick = async () => {
+          prefillBtn.disabled = true;
+          prefillBtn.textContent = 'Opening...';
+          const res = await post('/prefill', { url: r.url });
+          if (!res.ok) {
+            alert(await getErr(res));
+            prefillBtn.textContent = 'Prefill Only';
+          } else {
+            const j = await res.json();
+            if (j.status === 'already_messaged') {
+              alert(`Skipped ${r.name}: already messaged on LinkedIn.`);
+              load();
+            } else {
+              prefillBtn.textContent = 'Prefilled in Chromium';
+            }
+          }
+          prefillBtn.disabled = false;
+        };
+
+        const skipBtn = document.createElement('button');
+        skipBtn.textContent = 'Skip';
+        skipBtn.onclick = async () => {
+          await post('/skip', { url: r.url });
+          load();
+        };
+
+        const doneBtn = document.createElement('button');
+        doneBtn.textContent = 'Mark Sent';
+        doneBtn.onclick = async () => {
+          await post('/sent', { url: r.url });
+          load();
+        };
+
+        actions.append(autoBtn, prefillBtn, skipBtn, doneBtn);
+        card.append(pre, actions);
+        list.append(card);
+      }
+    }
+
+    let pollTimer = null;
+    async function pollAutoStatus() {
+      const s = await (await fetch('/auto-send/status')).json();
+      const banner = document.getElementById('auto-banner');
+      const msg = document.getElementById('auto-msg');
+      const startBtn = document.getElementById('start-auto');
+      const stopBtn = document.getElementById('stop-auto');
+
+      banner.className = s.running ? 'banner running' : 'banner';
+      startBtn.disabled = s.running;
+      stopBtn.disabled = !s.running;
+
+      const errCount = (s.errors || []).length;
+      msg.textContent = `${s.message} (Sent this run: ${s.sent}, Skipped: ${s.skipped}${errCount ? `, Errors: ${errCount}` : ''})`;
+
+      if (s.running) {
+        load();
+      } else if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        load();
+      }
+    }
+
+    document.getElementById('start-auto').onclick = async () => {
+      const res = await post('/auto-send/start');
+      if (!res.ok) {
+        alert(await getErr(res));
+        return;
+      }
+      if (!pollTimer) pollTimer = setInterval(pollAutoStatus, 2500);
+      pollAutoStatus();
+    };
+
+    document.getElementById('stop-auto').onclick = async () => {
+      await post('/auto-send/stop');
+      pollAutoStatus();
+    };
+
+    loadTemplate();
+    load();
+    pollAutoStatus();
+  </script>
+</body>
+</html>
